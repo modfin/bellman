@@ -46,7 +46,7 @@ func TestDecodeGenRequestPurpose(t *testing.T) {
 	}
 	req, err = decodeGenRequest([]byte(`{"purpose":"Report Summary"}`))
 	if err != nil {
-		t.Fatalf("decode with invalid purpose: %v", err)
+		t.Fatalf("decode with free-form purpose: %v", err)
 	}
 	if req.Purpose != "Report Summary" {
 		t.Errorf("got purpose %q, want %q", req.Purpose, "Report Summary")

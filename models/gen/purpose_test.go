@@ -28,6 +28,6 @@ func TestGeneratorPurpose(t *testing.T) {
 		t.Errorf("got purpose %q, want %q", p.request.Purpose, "report.summarize")
 	}
 	if _, err := g.Purpose("Report Summary").Prompt(); err != nil {
-		t.Errorf("prompt with invalid purpose: %v", err)
+		t.Errorf("prompt with free-form purpose: %v", err)
 	}
 }
