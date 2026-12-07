@@ -109,8 +109,10 @@ func (t *TypeSafe) Decide(request *decide.Request) (*decide.Response, error) {
 	if err := request.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid decide request, %w", err)
 	}
-	if request.HasImages() {
-		return nil, fmt.Errorf("%s does not accept image state", Provider)
+	for _, p := range request.State {
+		if p.Type != decide.PartText && p.Type != decide.PartJSON {
+			return nil, fmt.Errorf("%s does not accept %s state", Provider, p.Type)
+		}
 	}
 
 	reqModel := systemOneRequest{
@@ -144,6 +146,9 @@ func (t *TypeSafe) Decide(request *decide.Request) (*decide.Response, error) {
 			}
 			sq.Criteria = criteria
 		case decide.TypeScore:
+			if len(q.Levels) > 10 {
+				return nil, fmt.Errorf("%s score question %q accepts at most 10 levels", Provider, q.Name)
+			}
 			criteria := make([]string, 0, len(q.Levels))
 			for _, l := range q.Levels {
 				criteria = append(criteria, l.Text())

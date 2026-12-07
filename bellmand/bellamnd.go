@@ -30,6 +30,7 @@ import (
 	"github.com/modfin/bellman/models/gen"
 	"github.com/modfin/bellman/services/anthropic"
 	"github.com/modfin/bellman/services/fireworks"
+	"github.com/modfin/bellman/services/gemini"
 	"github.com/modfin/bellman/services/ollama"
 	"github.com/modfin/bellman/services/omlx"
 	"github.com/modfin/bellman/services/openai"
@@ -96,6 +97,12 @@ func main() {
 			&cli.StringFlag{
 				Name:    "anthropic-key",
 				EnvVars: []string{"BELLMAN_ANTHROPIC_KEY"},
+			},
+
+			&cli.StringFlag{
+				Name:    "gemini-key",
+				EnvVars: []string{"BELLMAN_GEMINI_KEY", "GEMINI_API_KEY"},
+				Usage:   "Gemini API key for the Google Decisions API",
 			},
 
 			&cli.StringFlag{
@@ -309,6 +316,7 @@ type Config struct {
 
 	AnthropicKey string `cli:"anthropic-key"`
 	OpenAiKey    string `cli:"openai-key"`
+	GeminiKey    string `cli:"gemini-key"`
 	Google       GoogleConfig
 	VoyageAiKey  string   `cli:"voyageai-key"`
 	OllamaURL    string   `cli:"ollama-url"`
@@ -1071,6 +1079,12 @@ func setupProxy(cfg Config) (*bellman.Proxy, error) {
 
 	if cfg.TypeSafeKey != "" {
 		client := typesafe.New(cfg.TypeSafeKey)
+		proxy.RegisterDecider(client)
+		logger.Info("Start", "action", "[decide] adding provider", "provider", client.Provider())
+	}
+
+	if cfg.GeminiKey != "" {
+		client := gemini.New(cfg.GeminiKey)
 		proxy.RegisterDecider(client)
 		logger.Info("Start", "action", "[decide] adding provider", "provider", client.Provider())
 	}

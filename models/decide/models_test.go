@@ -3,6 +3,7 @@ package decide
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -23,11 +24,17 @@ func TestValidateOK(t *testing.T) {
 
 func TestValidateErrors(t *testing.T) {
 	cases := map[string]func(r *Request){
-		"no model":          func(r *Request) { r.Model.Name = "" },
-		"no state":          func(r *Request) { r.State = nil },
-		"empty text":        func(r *Request) { r.State = []Part{Text("")} },
-		"image no data":     func(r *Request) { r.State = []Part{{Type: PartImage}} },
-		"bad part type":     func(r *Request) { r.State = []Part{{Type: "video", Text: "x"}} },
+		"no model":      func(r *Request) { r.Model.Name = "" },
+		"no state":      func(r *Request) { r.State = nil },
+		"empty text":    func(r *Request) { r.State = []Part{Text("")} },
+		"image no data": func(r *Request) { r.State = []Part{{Type: PartImage}} },
+		"video no MIME": func(r *Request) { r.State = []Part{Video("", []byte("x"))} },
+		"document MIME": func(r *Request) { r.State = []Part{MediaURI(PartDocument, "text/plain", "https://example.com/doc")} },
+		"data and URI": func(r *Request) {
+			r.State = []Part{PDF([]byte("x"))}
+			r.State[0].URI = "https://example.com/doc"
+		},
+		"bad part type":     func(r *Request) { r.State = []Part{{Type: "unknown", Text: "x"}} },
 		"no questions":      func(r *Request) { r.Questions = nil },
 		"duplicate name":    func(r *Request) { r.Questions[1].Name = "refund" },
 		"missing name":      func(r *Request) { r.Questions[0].Name = "" },
@@ -60,7 +67,9 @@ func TestValidateErrors(t *testing.T) {
 
 func TestRequestJSONRoundTrip(t *testing.T) {
 	r := validRequest()
-	r.State = append(r.State, JSON(map[string]any{"order": "A-1"}), Image("image/png", []byte{1, 2, 3}))
+	r.State = append(r.State, JSON(map[string]any{"order": "A-1"}), Image("image/png", []byte{1, 2, 3}),
+		Audio("audio/wav", []byte("sound")), Video("video/mp4", []byte("video")), PDF([]byte("pdf")),
+		MediaURI(PartImage, "image/png", "https://example.com/image.png"))
 
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -77,7 +86,7 @@ func TestRequestJSONRoundTrip(t *testing.T) {
 	if err := back.Validate(); err != nil {
 		t.Fatalf("round-tripped request invalid: %v", err)
 	}
-	if len(back.State) != 3 || back.State[1].Type != PartJSON || back.State[2].Type != PartImage {
+	if !reflect.DeepEqual(r.State, back.State) {
 		t.Fatalf("state parts lost in round trip: %+v", back.State)
 	}
 	if back.State[2].DataURL() != "data:image/png;base64,AQID" {
@@ -91,6 +100,17 @@ func TestRequestJSONRoundTrip(t *testing.T) {
 	}
 	if back.Questions[0].True != "money back" || back.Questions[2].Levels[1].Text() != "high: today" {
 		t.Fatalf("question details lost: %+v", back.Questions)
+	}
+}
+
+func TestMaximumScoreLevels(t *testing.T) {
+	r := validRequest()
+	r.Questions[2].Levels = make([]Level, 255)
+	for i := range r.Questions[2].Levels {
+		r.Questions[2].Levels[i] = NewLevel("level", "")
+	}
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
 	}
 }
 

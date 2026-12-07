@@ -2,21 +2,20 @@
 //
 // A decision model does not generate text. It is handed a shared State and a
 // set of typed Questions and returns one Answer per question, each carrying a
-// probability distribution instead of prose. This is the shape of OpenAI's
-// Decisions API and TypeSafe's Jev (the "System One" API), and it suits
-// classification, routing, scoring and guardrails where a generative model is
-// slower, dearer and harder to threshold.
+// probability distribution instead of prose. OpenAI, Gemini and TypeSafe
+// provide decision models for classification, routing, scoring and guardrails.
 //
 // Three question types exist:
 //
 //   - Predicate: a yes/no condition. The answer is P(true).
 //   - Choice: pick one of up to 255 unordered options. The answer is the chosen
 //     option, a probability per option and a confidence.
-//   - Score: place the state on 2 to 10 ordered levels. The answer is the
-//     probability-weighted level index, a probability per level and a confidence.
+//   - Score: place the state on 2 to 255 ordered levels, subject to the
+//     provider's limit. The answer is the probability-weighted level index,
+//     a probability per level and a confidence.
 //
-// Confidence, where returned, describes how peaked the distribution is. It is
-// not a calibrated measure of correctness; thresholds are the caller's job.
+// Each provider defines its confidence score. Gemini reports the probability
+// of the most likely outcome.
 package decide
 
 import (
@@ -46,8 +45,11 @@ type Model struct {
 
 	InputMaxTokens int `json:"input_max_tokens,omitempty"`
 
-	// SupportImages reports whether image parts may be included in the state.
-	SupportImages bool `json:"support_images,omitempty"`
+	// Media types accepted in the state.
+	SupportImages    bool `json:"support_images,omitempty"`
+	SupportAudio     bool `json:"support_audio,omitempty"`
+	SupportVideo     bool `json:"support_video,omitempty"`
+	SupportDocuments bool `json:"support_documents,omitempty"`
 	// SupportJSONState reports whether a single JSON part is forwarded to the
 	// provider as a structured object rather than flattened into text.
 	SupportJSONState bool `json:"support_json_state,omitempty"`
@@ -87,7 +89,7 @@ const (
 	MinChoiceOptions = 2
 	MaxChoiceOptions = 255
 	MinScoreLevels   = 2
-	MaxScoreLevels   = 10
+	MaxScoreLevels   = 255
 )
 
 // Option is one unordered alternative of a Choice question.
@@ -208,9 +210,12 @@ func (q Question) validate() error {
 type PartType string
 
 const (
-	PartText  PartType = "text"
-	PartJSON  PartType = "json"
-	PartImage PartType = "image"
+	PartText     PartType = "text"
+	PartJSON     PartType = "json"
+	PartImage    PartType = "image"
+	PartAudio    PartType = "audio"
+	PartVideo    PartType = "video"
+	PartDocument PartType = "document"
 )
 
 // Part is one piece of the shared state every question is asked against.
@@ -220,10 +225,10 @@ type Part struct {
 	Text string          `json:"text,omitempty"`
 	JSON json.RawMessage `json:"json,omitempty"`
 
-	// Mime and Data (base64) carry an image. Hosted URLs are not accepted by
-	// the providers, so only inline data is supported.
+	// Media parts carry a MIME type and either base64-encoded Data or a URI.
 	Mime string `json:"mime,omitempty"`
 	Data string `json:"data,omitempty"`
+	URI  string `json:"uri,omitempty"`
 
 	err error
 }
@@ -250,7 +255,31 @@ func JSON(v any) Part {
 
 // Image adds an inline image to the state.
 func Image(mime string, data []byte) Part {
-	return Part{Type: PartImage, Mime: mime, Data: base64.StdEncoding.EncodeToString(data)}
+	return inlineMedia(PartImage, mime, data)
+}
+
+// Audio adds an inline audio recording to the state.
+func Audio(mime string, data []byte) Part {
+	return inlineMedia(PartAudio, mime, data)
+}
+
+// Video adds an inline video to the state.
+func Video(mime string, data []byte) Part {
+	return inlineMedia(PartVideo, mime, data)
+}
+
+// PDF adds an inline PDF document to the state.
+func PDF(data []byte) Part {
+	return inlineMedia(PartDocument, "application/pdf", data)
+}
+
+func inlineMedia(kind PartType, mime string, data []byte) Part {
+	return Part{Type: kind, Mime: mime, Data: base64.StdEncoding.EncodeToString(data)}
+}
+
+// MediaURI references an image, audio recording, video or document by URI.
+func MediaURI(kind PartType, mime, uri string) Part {
+	return Part{Type: kind, Mime: mime, URI: uri}
 }
 
 // DataURL renders an image part as a data: URL.
@@ -262,7 +291,7 @@ func (p Part) DataURL() string {
 	return "data:" + mime + ";base64," + p.Data
 }
 
-// AsText flattens a text or json part to a string. Image parts yield "".
+// AsText flattens a text or JSON part to a string. Media parts yield "".
 func (p Part) AsText() string {
 	switch p.Type {
 	case PartText:
@@ -318,7 +347,7 @@ func (r *Request) HasImages() bool {
 }
 
 // StateText flattens the text and json parts into one string, separated by
-// blank lines. Image parts are skipped.
+// blank lines. Media parts are skipped.
 func (r *Request) StateText() string {
 	var parts []string
 	for _, p := range r.State {
@@ -344,12 +373,21 @@ func (r *Request) Validate() error {
 		}
 		switch p.Type {
 		case PartText, PartJSON:
+			if p.URI != "" {
+				return fmt.Errorf("state part %d: %s part cannot reference a URI", i, p.Type)
+			}
 			if p.AsText() == "" {
 				return fmt.Errorf("state part %d: empty %s part", i, p.Type)
 			}
-		case PartImage:
-			if p.Data == "" {
-				return fmt.Errorf("state part %d: image part has no data", i)
+		case PartImage, PartAudio, PartVideo, PartDocument:
+			if (p.Data == "") == (p.URI == "") {
+				return fmt.Errorf("state part %d: %s part needs exactly one of data or URI", i, p.Type)
+			}
+			if p.Type != PartImage && p.Mime == "" {
+				return fmt.Errorf("state part %d: %s part needs a MIME type", i, p.Type)
+			}
+			if p.Type == PartDocument && p.Mime != "application/pdf" {
+				return fmt.Errorf("state part %d: document MIME type must be application/pdf", i)
 			}
 		default:
 			return fmt.Errorf("state part %d: unknown part type %q", i, p.Type)
@@ -371,10 +409,9 @@ func (r *Request) Validate() error {
 	return nil
 }
 
-// Answer is the model's reply to one question. Which fields are set depends
-// on Type: Probability for a predicate; Choice, Probabilities and Confidence
-// for a choice; Score, Probabilities and Confidence for a score. A refused
-// question has Refused set and nothing else.
+// Answer holds the Probability for a predicate, Choice for a choice, or Score
+// for a score. Choice and score answers also include Probabilities. Providers
+// may report Confidence for any answer. Refused marks a refused question.
 type Answer struct {
 	Name string       `json:"name"`
 	Type QuestionType `json:"type"`
@@ -395,8 +432,10 @@ type Answer struct {
 	// level index ("0", "1", ...) for a score. Values sum to roughly 1.
 	Probabilities map[string]float64 `json:"probabilities,omitempty"`
 
-	// Confidence in [0, 1] describes how concentrated Probabilities is, as
-	// reported by the provider. It is not calibrated correctness.
+	// Legend maps zero-based score indices to rubric descriptions when returned.
+	Legend map[string]string `json:"legend,omitempty"`
+
+	// Confidence is the provider's confidence in the top outcome, in [0, 1].
 	Confidence float64 `json:"confidence,omitempty"`
 }
 

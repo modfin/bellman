@@ -83,9 +83,13 @@ func (g *OpenAI) Decide(request *decide.Request) (*decide.Response, error) {
 		return nil, fmt.Errorf("invalid decide request, %w", err)
 	}
 
+	content, err := decisionContent(request.State)
+	if err != nil {
+		return nil, err
+	}
 	reqModel := decisionRequest{
 		Model: request.Model.Name,
-		Input: []messageItem{{Role: "user", Content: decisionContent(request.State)}},
+		Input: []messageItem{{Role: "user", Content: content}},
 	}
 	for _, q := range request.Questions {
 		dq := decisionQuestion{
@@ -101,6 +105,9 @@ func (g *OpenAI) Decide(request *decide.Request) (*decide.Response, error) {
 				dq.Choices = append(dq.Choices, decisionChoice{Value: o.Value, Description: o.Description})
 			}
 		case decide.TypeScore:
+			if len(q.Levels) > 10 {
+				return nil, fmt.Errorf("%s score question %q accepts at most 10 levels", g.provider, q.Name)
+			}
 			for _, l := range q.Levels {
 				dq.Levels = append(dq.Levels, decisionLevel{Label: l.Label, Description: l.Description})
 			}
@@ -251,17 +258,22 @@ func (g *OpenAI) Decide(request *decide.Request) (*decide.Response, error) {
 	return response, nil
 }
 
-func decisionContent(state []decide.Part) []messageContent {
+func decisionContent(state []decide.Part) ([]messageContent, error) {
 	var content []messageContent
 	for _, p := range state {
 		switch p.Type {
 		case decide.PartImage:
+			if p.URI != "" {
+				return nil, fmt.Errorf("OpenAI decisions require inline images")
+			}
 			content = append(content, messageContent{Type: "input_image", ImageURL: new(p.DataURL())})
-		default:
+		case decide.PartText, decide.PartJSON:
 			content = append(content, messageContent{Type: "input_text", Text: new(p.AsText())})
+		default:
+			return nil, fmt.Errorf("OpenAI decisions do not accept %s state", p.Type)
 		}
 	}
-	return content
+	return content, nil
 }
 
 func predicateInstructions(q decide.Question) string {

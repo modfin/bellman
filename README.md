@@ -5,7 +5,7 @@
 It tries to be a unified interface to interact with LLMs and embedding models.
 In particular, it seeks to make it easier to switch between models and vendors
 while lowering the barrier to get started.
-Bellman supports `VertexAI/Gemini`, `OpenAI`, `Anthropic`, `VoyageAI`, `Ollama`, `vLLM` and `TypeSafe`.
+Bellman supports `VertexAI`, `Gemini`, `OpenAI`, `Anthropic`, `VoyageAI`, `Ollama`, `vLLM` and `TypeSafe`.
 
 Bellman consists of two parts. The library and the service.
 The go library enables you to interact with the different LLM vendors directly while the service,
@@ -34,7 +34,7 @@ The easiest way to get started is to simply run it as a docker service.
 ### Prerequisite
 
 - Docker being installed
-- API Keys to Anthropic, OpenAI, VertexAI(Google Gemini), VoyageAI and/or TypeSafe
+- Credentials for the providers you use, such as a Gemini API key for decisions or Google Cloud credentials for Vertex AI
 - Installing Ollama, https://ollama.com/ (very cool project imho)
 - (Optional) Running vLLM, if you want to proxy self-hosted OpenAI-compatible models
 
@@ -51,6 +51,7 @@ docker run --rm -d modfin/bellman \
   --vllm-url=http://localhost:8000 \
   --vllm-model="*" \
   --openai-key="$(cat ./credentials/openai-api-key.txt)" \
+  --gemini-key="$(cat ./credentials/gemini-api-key.txt)" \
   --anthropic-key="$(cat ./credentials/anthropic-api-key.txt)" \
   --voyageai-key="$(cat ./credentials/voyageai-api-key.txt)" \
   --typesafe-key="$(cat ./credentials/typesafe-api-key.txt)" \
@@ -72,13 +73,14 @@ go get github.com/modfin/bellman
 
 ## Usage
 
-The library provides clients for Anthropic, Ollama, OpenAI, VertexAI, VoyageAI, vLLM, TypeSafe and Bellman itself.
+The library provides clients for Anthropic, Gemini, Ollama, OpenAI, VertexAI, VoyageAI, vLLM, TypeSafe and Bellman itself.
 
 All provider clients implement `gen.Gen`, `embed.Embeder` and/or `decide.Decider`,
 and can therefore be used interchangeably.
 
 ```go
 anthropicClient := anthropic.New("ANTHROPIC_API_KEY")
+geminiClient := gemini.New(os.Getenv("GEMINI_API_KEY"))
 ollamaClient := ollama.New("http://localhost:11434")
 openaiClient := openai.New("OPENAI_API_KEY")
 vertexClient, err := vertexai.New(vertexai.GoogleConfig{
@@ -99,6 +101,7 @@ Model examples in this README are intentionally short. Source of truth for model
 
 - `services/openai/models.go`
 - `services/anthropic/models.go`
+- `services/gemini/models.go`
 - `services/vertexai/models.go`
 - `services/ollama/models.go`
 - `services/vllm/models.go`
@@ -621,25 +624,27 @@ and get one answer per question with a probability distribution instead of prose
 That makes them a good fit for classification, routing, scoring and guardrails,
 where they are faster, cheaper (input tokens only) and easier to threshold than a chat model.
 
-Supported providers are OpenAI (`/v1/decisions`, `gpt-6-luna`, accepts images) and
-TypeSafe (`/v1/systemone`, Jev, accepts JSON state). Anthropic and Google have no
-equivalent API, so they are not available as deciders.
+Supported providers are OpenAI (`/v1/decisions`, `gpt-6-luna`), TypeSafe
+(`/v1/systemone`, Jev) and Google's Gemini API (`/v1beta/decisions`, `gemini-decision-1`).
+Gemini Decision 1 accepts up to 1,000 questions in a 262,144-token context window shared by the input and questions.
+It supports text, images, audio, video and PDFs. [Gemini Decision 1 documentation](https://aistudio.google.com/docs/models/gemini-decision-1)
 
 There are three question types:
 
 | Type        | Ask                                   | Answer                                                                  |
 |-------------|---------------------------------------|-------------------------------------------------------------------------|
-| `Predicate` | a yes/no condition                    | `Probability`, P(true)                                                  |
+| `Predicate` | a yes/no condition                    | `Probability`, P(true), and `Confidence` when available                  |
 | `Choice`    | pick one of 2–255 unordered options   | `Choice`, `Probabilities` per option value, `Confidence`                |
-| `Score`     | place on 2–10 ordered levels          | `Score` (weighted level index), `Probabilities` per index, `Confidence` |
+| `Score`     | rate on 2–10 levels (2–255 on Gemini) | `Score` (weighted level index), `Probabilities` per index, `Confidence` |
 
-`Confidence` only says how peaked the distribution is. It is not a calibrated measure of
-correctness, so pick your own thresholds from labelled examples.
+`Confidence` is provider-specific. Gemini reports the probability of the most likely
+outcome. For score questions, its `Legend` maps each level index to its rubric description.
+Use labelled examples to choose a threshold for your application.
 
 ```go
-client := openai.New(apiKey) // or typesafe.New(apiKey), or bellman.New(...)
+client := gemini.New(os.Getenv("GEMINI_API_KEY"))
 
-req := decide.NewRequest(ctx, openai.DecideModel_gpt6_luna,
+req := decide.NewRequest(ctx, gemini.DecideModel_gemini_decision_1,
     decide.Text("I was charged twice for order #4411 and need the extra charge refunded today."),
 ).Ask(
     decide.Predicate("refund", "Is the customer asking for money back?").
@@ -670,12 +675,17 @@ fmt.Println(a.Probabilities, a.Confidence)
 // map[billing:0.95 other:0.03 shipping:0.02] 0.93
 ```
 
-State can be made of several parts. `decide.JSON(v)` sends a structured object (TypeSafe
-forwards a lone JSON part as-is so questions can refer to its fields) and `decide.Image(mime, data)`
-adds an inline image (OpenAI only). `decide.Model` advertises `SupportImages` and `SupportJSONState`.
+State can contain several parts. TypeSafe accepts a lone `decide.JSON(v)` as structured
+input. Gemini and OpenAI serialize JSON parts as text and accept inline images with
+`decide.Image(mime, data)`. For Gemini, add inline audio, video or PDFs with
+`decide.Audio(mime, data)`, `decide.Video(mime, data)` or `decide.PDF(data)`.
+Use `decide.MediaURI(decide.PartVideo, "video/mp4", uri)` to reference an uploaded
+or publicly accessible video.
 
 Through `bellmand` the same request is served at `POST /decide`, gated by the
 `disable_decide` api-key flag and the `--disable-decide-models` server flag.
+Set `--gemini-key`, `BELLMAN_GEMINI_KEY` or `GEMINI_API_KEY` on the server to enable
+`Gemini/gemini-decision-1`.
 
 ## License
 

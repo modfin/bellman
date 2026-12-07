@@ -52,3 +52,22 @@ func TestDecideRejectsMismatchedAnswerType(t *testing.T) {
 		t.Fatalf("expected type mismatch error, got %v", err)
 	}
 }
+
+func TestDecideRejectsUnsupportedInputs(t *testing.T) {
+	client := typesafe.New("").SetBaseURL("://invalid")
+	model := decide.Model{Provider: typesafe.Provider, Name: "jev-latest"}
+	req := decide.NewRequest(context.Background(), model, decide.Text("Ticket"), decide.PDF([]byte("pdf"))).
+		Ask(decide.Predicate("refund", "Is a refund due?"))
+	if _, err := client.Decide(req); err == nil || !strings.Contains(err.Error(), "document state") {
+		t.Errorf("expected unsupported document error, got %v", err)
+	}
+	levels := make([]decide.Level, 11)
+	for i := range levels {
+		levels[i] = decide.NewLevel("level", "")
+	}
+	req = decide.NewRequest(context.Background(), model, decide.Text("Ticket")).
+		Ask(decide.Score("urgency", "How urgent?", levels...))
+	if _, err := client.Decide(req); err == nil || !strings.Contains(err.Error(), "at most 10 levels") {
+		t.Errorf("expected level limit error, got %v", err)
+	}
+}
