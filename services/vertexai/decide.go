@@ -67,21 +67,6 @@ var decisionKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 const decisionMaxOptionLen = 128
 
-// decisionLocation maps a region to the location serving decisions. The
-// multi-regions are used as is and a single region falls back to the
-// multi-region containing it.
-func decisionLocation(region string) (string, error) {
-	switch {
-	case region == "global", region == "eu", region == "us":
-		return region, nil
-	case strings.HasPrefix(region, "europe-"):
-		return "eu", nil
-	case strings.HasPrefix(region, "us-"):
-		return "us", nil
-	}
-	return "", fmt.Errorf("decisions are only served from global, eu and us, not %q; set the region in the model config", region)
-}
-
 func (g *Google) decisionURL(model decide.Model) (string, error) {
 	region := g.config.Region
 	project := g.config.Project
@@ -98,11 +83,7 @@ func (g *Google) decisionURL(model decide.Model) (string, error) {
 	if !projectIdPattern.MatchString(project) {
 		return "", fmt.Errorf("project %q contains invalid characters, only [a-z]([a-z0-9-]{4,28}[a-z0-9])? is allowed", project)
 	}
-	location, err := decisionLocation(region)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("https://%s/v1/projects/%s/locations/%s/decisions", apiHost(location), project, location), nil
+	return fmt.Sprintf("https://%s/v1/projects/%s/locations/%s/decisions", apiHost(region), project, region), nil
 }
 
 func toDecisionRequest(request *decide.Request) (decisionRequest, error) {

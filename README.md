@@ -626,9 +626,9 @@ VertexAI (`/decisions`, `gemini-decision-2`, accepts images) and TypeSafe
 (`/v1/systemone`, Jev, accepts JSON state). Anthropic has no equivalent API, so it is
 not available as a decider.
 
-VertexAI only serves decisions from `global`, `eu` and `us`. A single-region client
-(`europe-*`, `us-*`) is sent to its multi-region; other regions need
-`Config: map[string]any{"region": "global"}` on the model.
+VertexAI decisions are sent to the client's region, exactly like gen and embed requests,
+and are never rerouted. Vertex serves them from `global`, `eu` and `us`, so a client in
+another region needs `Config: map[string]any{"region": "eu"}` on the model.
 
 There are three question types:
 
