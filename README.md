@@ -621,9 +621,14 @@ and get one answer per question with a probability distribution instead of prose
 That makes them a good fit for classification, routing, scoring and guardrails,
 where they are faster, cheaper (input tokens only) and easier to threshold than a chat model.
 
-Supported providers are OpenAI (`/v1/decisions`, `gpt-6-luna`, accepts images) and
-TypeSafe (`/v1/systemone`, Jev, accepts JSON state). Anthropic and Google have no
-equivalent API, so they are not available as deciders.
+Supported providers are OpenAI (`/v1/decisions`, `gpt-6-luna`, accepts images),
+VertexAI (`/decisions`, `gemini-decision-2`, accepts images) and TypeSafe
+(`/v1/systemone`, Jev, accepts JSON state). Anthropic has no equivalent API, so it is
+not available as a decider.
+
+VertexAI decisions are sent to the client's region, exactly like gen and embed requests,
+and are never rerouted. Vertex serves them from `global`, `eu` and `us`, so a client in
+another region needs `Config: map[string]any{"region": "eu"}` on the model.
 
 There are three question types:
 

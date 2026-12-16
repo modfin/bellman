@@ -106,7 +106,7 @@ func main() {
 			&cli.StringFlag{
 				Name:    "google-region",
 				EnvVars: []string{"BELLMAN_GOOGLE_REGION"},
-				Usage:   "The region where the models are deployed, eg europe-north1",
+				Usage:   "The region where the models are deployed, eg global, eu, us or europe-north1",
 			},
 			&cli.StringFlag{
 				Name:    "google-credential",
@@ -1088,8 +1088,10 @@ func setupProxy(cfg Config) (*bellman.Proxy, error) {
 
 		proxy.RegisterGen(client)
 		proxy.RegisterEmbeder(client)
+		proxy.RegisterDecider(client)
 		logger.Info("Start", "action", "[gen] adding provider", "provider", client.Provider())
 		logger.Info("Start", "action", "[embed] adding provider", "provider", client.Provider())
+		logger.Info("Start", "action", "[decide] adding provider", "provider", client.Provider())
 	}
 
 	if cfg.VoyageAiKey != "" {

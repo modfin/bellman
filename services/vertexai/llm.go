@@ -687,26 +687,17 @@ func (g *generator) prompt(prompts ...prompt.Prompt) (*http.Response, genRequest
 		return nil, model, fmt.Errorf("model name %s contains invalid characters, only [\\w.-]+ is allowed", g.request.Model.Name)
 	}
 	if !regionPattern.MatchString(region) {
-		return nil, model, fmt.Errorf("region %q contains invalid characters, only (global)|([a-z]+-[a-z]+[1-9][0-9]*) or global is allowed", region)
+		return nil, model, fmt.Errorf("region %q contains invalid characters, only global, eu, us or [a-z]+-[a-z]+[1-9][0-9]* is allowed", region)
 	}
 
 	if !projectIdPattern.MatchString(project) {
 		return nil, model, fmt.Errorf("project %q contains invalid characters, only [a-z]([a-z0-9-]{4,28}[a-z0-9])? is allowed", project)
 	}
 
-	model.url = fmt.Sprintf("https://%s-aiplatform.googleapis.com/v1/projects/%s/locations/%s/publishers/google/models/%s:%s",
-		region, project, region, g.request.Model.Name, mode)
-
-	// Support for global region, which should decrease risk for 429 rate limit
+	// The global region should decrease the risk for 429 rate limits
 	// https://cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/error-code-429#troubleshoot-dynamic-shared-quota
-	if region == "global" {
-		model.url = fmt.Sprintf("https://aiplatform.googleapis.com/v1/projects/%s/locations/global/publishers/google/models/%s:%s",
-			project, g.request.Model.Name, mode)
-	}
-	if region == "eu" {
-		model.url = fmt.Sprintf("https://aiplatform.eu.rep.googleapis.com/v1/projects/%s/locations/eu/publishers/google/models/%s:%s",
-			project, g.request.Model.Name, mode)
-	}
+	model.url = fmt.Sprintf("https://%s/v1/projects/%s/locations/%s/publishers/google/models/%s:%s",
+		apiHost(region), project, region, g.request.Model.Name, mode)
 
 	body, err := json.Marshal(model)
 	if err != nil {

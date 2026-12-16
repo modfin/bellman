@@ -90,8 +90,20 @@ func (g *Google) Provider() string {
 }
 
 var projectIdPattern = regexp.MustCompile(`^[a-z]([a-z0-9-]{4,28}[a-z0-9])?$`)
-var regionPattern = regexp.MustCompile(`^(global)|(eu)|([a-z]+-[a-z]+[1-9][0-9]*)$`)
+var regionPattern = regexp.MustCompile(`^(global|eu|us|[a-z]+-[a-z]+[1-9][0-9]*)$`)
 var modelNamePattern = regexp.MustCompile(`^[\w.-]+$`) // should probably be gemini-[\w.-]
+
+// apiHost returns the Vertex AI host serving region: the global endpoint, a
+// multi-region (eu, us) endpoint or a single-region one.
+func apiHost(region string) string {
+	switch region {
+	case "global":
+		return "aiplatform.googleapis.com"
+	case "eu", "us":
+		return "aiplatform." + region + ".rep.googleapis.com"
+	}
+	return region + "-aiplatform.googleapis.com"
+}
 
 func (g *Google) Embed(request *embed.Request) (*embed.Response, error) {
 	var reqc = atomic.AddInt64(&requestNo, 1)
@@ -142,24 +154,15 @@ func (g *Google) Embed(request *embed.Request) (*embed.Response, error) {
 	}
 
 	if !regionPattern.MatchString(region) {
-		return nil, fmt.Errorf("region %q contains invalid characters, only [a-z]+-[a-z]+[1-9][0-9]* or global is allowed", region)
+		return nil, fmt.Errorf("region %q contains invalid characters, only global, eu, us or [a-z]+-[a-z]+[1-9][0-9]* is allowed", region)
 	}
 
 	if !projectIdPattern.MatchString(project) {
 		return nil, fmt.Errorf("project %q contains invalid characters, only [a-z]([a-z0-9-]{4,28}[a-z0-9])? is allowed", project)
 	}
 
-	u := fmt.Sprintf("https://%s-aiplatform.googleapis.com/v1/projects/%s/locations/%s/publishers/google/models/%s:predict",
-		region, project, region, request.Model.Name)
-
-	if region == "global" {
-		u = fmt.Sprintf("https://aiplatform.googleapis.com/v1/projects/%s/locations/global/publishers/google/models/%s:predict",
-			project, request.Model.Name)
-	}
-	if region == "eu" {
-		u = fmt.Sprintf("https://aiplatform.eu.rep.googleapis.com/v1/projects/%s/locations/eu/publishers/google/models/%s:predict",
-			project, request.Model.Name)
-	}
+	u := fmt.Sprintf("https://%s/v1/projects/%s/locations/%s/publishers/google/models/%s:predict",
+		apiHost(region), project, region, request.Model.Name)
 
 	body, err := json.Marshal(req)
 	if err != nil {

@@ -53,4 +53,12 @@ func TestVertexAIIntegration(t *testing.T) {
 		Single: true,
 		Many:   true,
 	})
+
+	testsuite.RunDecide(t, client, vertexai.DecideModel_gemini_decision_2, testsuite.DecideCapabilities{
+		Predicate: true,
+		Choice:    true,
+		Score:     true,
+		JSONState: true,
+		Images:    true,
+	})
 }
