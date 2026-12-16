@@ -1,6 +1,7 @@
 package vertexai
 
 import (
+	"github.com/modfin/bellman/models/decide"
 	"github.com/modfin/bellman/models/embed"
 	"github.com/modfin/bellman/models/gen"
 )
@@ -170,6 +171,15 @@ var EmbedModel_text_gecko_multilang_001 = embed.Model{
 	Description:      "see https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/text-embeddings-api",
 	InputMaxTokens:   2048,
 	OutputDimensions: 768,
+}
+
+// https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions
+
+var DecideModel_gemini_decision_2 = decide.Model{
+	Provider:      Provider,
+	Name:          "gemini-decision-2",
+	SupportImages: true,
+	Description:   "The only model served by Vertex AI's Decisions API. Billed on input tokens only; served from global, eu and us.",
 }
 
 const EmbedDimensions = 768
