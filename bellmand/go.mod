@@ -6,7 +6,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/lmittmann/tint v1.2.1
-	github.com/modfin/bellman v1.3.0
+	github.com/modfin/bellman v1.4.0
 	github.com/modfin/clix v1.1.4
 	github.com/prometheus/client_golang v1.25.0
 	github.com/samber/slog-chi v1.19.1

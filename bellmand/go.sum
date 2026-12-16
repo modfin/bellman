@@ -18,8 +18,8 @@ github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/lmittmann/tint v1.2.1 h1:zOadah+f+nSm3jZM044jOsqh0+vSfgG/d9Ota9a/TLE=
 github.com/lmittmann/tint v1.2.1/go.mod h1:HIS3gSy7qNwGCj+5oRjAutErFBl4BzdQP6cJZ0NfMwE=
-github.com/modfin/bellman v1.3.0 h1:f64OgHyh+MXzv3cSiJPFVL8GVqnpQX+CJlDDzlra3tw=
-github.com/modfin/bellman v1.3.0/go.mod h1:Pp6MpKg2DUYFxxy9UC3ZUTgcr3sYCzkKJ8KaJpcvGOs=
+github.com/modfin/bellman v1.4.0 h1:usWK73MVGKaA7JrGEQBG95rKyJQ5Nrc9jGWPzKrS5Rw=
+github.com/modfin/bellman v1.4.0/go.mod h1:MjOjQfg8yKRaK3IQIbmcDe12kjOIpfYwYIaW1l56/TY=
 github.com/modfin/clix v1.1.4 h1:U3/WB43jj2CelgioovAgaF8ZpSUsCaLh6KHTACP3zic=
 github.com/modfin/clix v1.1.4/go.mod h1:Kq2cx4s5tSMId0wfUVSHc22jZJIbTGH5RrEcTLcWMX0=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
