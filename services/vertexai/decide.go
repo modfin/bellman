@@ -16,7 +16,7 @@ import (
 
 // https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions
 //
-// POST /v1beta1/projects/{project}/locations/{location}/decisions with a
+// POST /v1/projects/{project}/locations/{location}/decisions with a
 // shared input and a map of typed questions. The API is only served from the
 // global, eu and us locations.
 
@@ -102,7 +102,7 @@ func (g *Google) decisionURL(model decide.Model) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("https://%s/v1beta1/projects/%s/locations/%s/decisions", apiHost(location), project, location), nil
+	return fmt.Sprintf("https://%s/v1/projects/%s/locations/%s/decisions", apiHost(location), project, location), nil
 }
 
 func toDecisionRequest(request *decide.Request) (decisionRequest, error) {

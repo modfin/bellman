@@ -56,12 +56,12 @@ func TestDecideLocations(t *testing.T) {
 		model  decide.Model
 		want   string
 	}{
-		{"global", DecideModel_gemini_decision_2, "https://aiplatform.googleapis.com/v1beta1/projects/my-project/locations/global/decisions"},
-		{"eu", DecideModel_gemini_decision_2, "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-project/locations/eu/decisions"},
-		{"us", DecideModel_gemini_decision_2, "https://aiplatform.us.rep.googleapis.com/v1beta1/projects/my-project/locations/us/decisions"},
-		{"europe-north1", DecideModel_gemini_decision_2, "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-project/locations/eu/decisions"},
-		{"us-central1", DecideModel_gemini_decision_2, "https://aiplatform.us.rep.googleapis.com/v1beta1/projects/my-project/locations/us/decisions"},
-		{"asia-east1", withRegion, "https://aiplatform.us.rep.googleapis.com/v1beta1/projects/my-project/locations/us/decisions"},
+		{"global", DecideModel_gemini_decision_2, "https://aiplatform.googleapis.com/v1/projects/my-project/locations/global/decisions"},
+		{"eu", DecideModel_gemini_decision_2, "https://aiplatform.eu.rep.googleapis.com/v1/projects/my-project/locations/eu/decisions"},
+		{"us", DecideModel_gemini_decision_2, "https://aiplatform.us.rep.googleapis.com/v1/projects/my-project/locations/us/decisions"},
+		{"europe-north1", DecideModel_gemini_decision_2, "https://aiplatform.eu.rep.googleapis.com/v1/projects/my-project/locations/eu/decisions"},
+		{"us-central1", DecideModel_gemini_decision_2, "https://aiplatform.us.rep.googleapis.com/v1/projects/my-project/locations/us/decisions"},
+		{"asia-east1", withRegion, "https://aiplatform.us.rep.googleapis.com/v1/projects/my-project/locations/us/decisions"},
 	}
 	for _, tt := range tests {
 		_, sent, _, err := decideAgainst(t, tt.region, tt.model, decisionOK)
