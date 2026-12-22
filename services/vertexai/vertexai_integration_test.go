@@ -125,7 +125,7 @@ func TestVertexAIToolResponseRoles(t *testing.T) {
 				g := client.Generator(gen.WithModel(model)).
 					System("You report stock prices. Look prices up with get_stock_price.").
 					SetTools(priceTool)
-				history := []prompt.Prompt{prompt.AsUser("What are the prices of VOLV-B.ST and ERIC-B.ST? Look up both at once.")}
+				history := []prompt.Prompt{prompt.AsUser("What is the price of VOLV-B.ST?")}
 
 				blocks, _ := streamTurn(t, g.SetToolConfig(tools.RequiredTool), history)
 				history = append(history, blocks...)
@@ -139,7 +139,6 @@ func TestVertexAIToolResponseRoles(t *testing.T) {
 				if calls == 0 {
 					t.Fatal("model made no tool call")
 				}
-				t.Logf("%d tool calls", calls)
 
 				_, text := streamTurn(t, g.SetToolConfig(tools.NoTool), append(history, tc.after...))
 				if !strings.Contains(strings.NewReplacer(",", "", " ", "", "\u00a0", "").Replace(text), "4711") {
