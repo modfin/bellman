@@ -589,10 +589,15 @@ func (g *generator) prompt(prompts ...prompt.Prompt) (*http.Response, genRequest
 	// the previous Content when it already has the same role. Gemini requires
 	// thinking/text/functionCall parts from one model turn to live under a
 	// single `model` Content so thoughtSignature validation can match them up.
+	// Function responses are sent as `user` but keep a Content of their own,
+	// since Gemini pairs them with the function calls just before them.
 	appendPart := func(role string, part genRequestContentPart) {
 		if n := len(model.Contents); n > 0 && model.Contents[n-1].Role == role {
-			model.Contents[n-1].Parts = append(model.Contents[n-1].Parts, part)
-			return
+			last := &model.Contents[n-1]
+			if (last.Parts[0].FunctionResponse != nil) == (part.FunctionResponse != nil) {
+				last.Parts = append(last.Parts, part)
+				return
+			}
 		}
 		model.Contents = append(model.Contents, genRequestContent{Role: role, Parts: []genRequestContentPart{part}})
 	}
@@ -603,7 +608,7 @@ func (g *generator) prompt(prompts ...prompt.Prompt) (*http.Response, genRequest
 			if p.ToolResponse == nil {
 				return nil, model, fmt.Errorf("ToolResponse is required for role tool response")
 			}
-			appendPart("tool", genRequestContentPart{
+			appendPart("user", genRequestContentPart{
 				FunctionResponse: &functionResponse{
 					Name: p.ToolResponse.Name,
 					Response: struct {
